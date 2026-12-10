@@ -1,0 +1,105 @@
+/*
+ * URBAN DESIGNERS — Loud Poster Design Token Foundation
+ * Palette: Cobalt (#1645FF), Yellow (#FFDF55), White (#FFFFFF), Black (#101010), Neutral (#F5F2EA)
+ */
+
+:root {
+  /* Core Palette (No gradients, glass, or blurry effects) */
+  --cobalt: #1645FF;
+  --yellow: #FFDF55;
+  --white: #FFFFFF;
+  --black: #101010;
+  --neutral: #F5F2EA;
+
+  /* Fonts */
+  --font-display: "Unbounded", ui-sans-serif, system-ui, sans-serif;
+  --font-condensed: "Anton", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-script: "Caveat", cursive, sans-serif;
+
+  /* Fluid Poster Type Scale */
+  --text-poster: clamp(3.25rem, 13vw, 11.5rem);
+  --text-hero: clamp(2.75rem, 8.5vw, 8.2rem);
+  --text-display: clamp(2.5rem, 7.5vw, 7.2rem);
+  --text-h2: clamp(2.1rem, 5.2vw, 4.8rem);
+  --text-h3: clamp(1.35rem, 2.5vw, 2.2rem);
+  --text-body: clamp(1rem, 1.1vw, 1.125rem);
+  --text-small: 0.75rem;
+
+  /* 8px Spacing Scale */
+  --space-1: 0.5rem;
+  --space-2: 1rem;
+  --space-3: 1.5rem;
+  --space-4: 2rem;
+  --space-6: 3rem;
+  --space-8: 4rem;
+  --space-10: 5rem;
+  --space-12: 6rem;
+  --space-16: 8rem;
+
+  /* Radii, Borders & Hard Offset Shadows */
+  --radius-none: 0px;
+  --radius-pill: 9999px;
+  --border-width: 2px;
+  --shadow-hard: 6px 6px 0 var(--black);
+  --shadow-hard-lg: 10px 10px 0 var(--black);
+  --shadow-hard-cobalt: 6px 6px 0 var(--cobalt);
+  --shadow-hard-yellow: 6px 6px 0 var(--yellow);
+
+  /* Motion System */
+  --dur-fast: 0.3s;
+  --dur-mid: 0.6s;
+  --dur-slow: 1.0s;
+  --ease-studio: cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+.ud-btn-hard {
+  border-radius: var(--radius-pill);
+  border: var(--border-width) solid var(--black);
+  box-shadow: 4px 4px 0 var(--black);
+  transition:
+    transform var(--dur-fast) var(--ease-studio),
+    box-shadow var(--dur-fast) var(--ease-studio),
+    background-color var(--dur-fast) var(--ease-studio),
+    color var(--dur-fast) var(--ease-studio),
+    border-color var(--dur-fast) var(--ease-studio);
+}
+
+.ud-btn-hard:hover:not(:disabled) {
+  transform: translate(-2px, -2px);
+  box-shadow: var(--shadow-hard);
+}
+
+.ud-btn-hard:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+.ud-sticker {
+  border: var(--border-width) solid var(--black);
+  box-shadow: var(--shadow-hard);
+}
+
+.ud-sticker-yellow {
+  border: var(--border-width) solid var(--black);
+  box-shadow: var(--shadow-hard-yellow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin-slow {
+    animation: none !important;
+  }
+}
+
+@keyframes udSpinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: udSpinSlow 18s linear infinite;
+}
