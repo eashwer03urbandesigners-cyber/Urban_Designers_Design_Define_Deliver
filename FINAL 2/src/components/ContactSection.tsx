@@ -31,6 +31,7 @@ interface SubmissionReceipt {
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const PHONE_PATTERN = /^\+?[\d\s().-]+$/;
 
 export function ContactSection({
   preselectedService,
@@ -46,6 +47,7 @@ export function ContactSection({
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [service, setService] = useState(SERVICE_OPTIONS[0]);
   const [budget, setBudget] = useState('');
   const [message, setMessage] = useState('');
@@ -160,6 +162,8 @@ export function ContactSection({
 
     const trimmedName = name.trim();
     const trimmedEmail = email.trim();
+    const trimmedPhone = phone.trim();
+    const phoneDigits = trimmedPhone.replace(/\D/g, '');
     const trimmedBudget = budget.trim();
     const trimmedMessage = message.trim();
 
@@ -173,6 +177,16 @@ export function ContactSection({
       document.getElementById('contact-email')?.focus();
       return;
     }
+    if (
+  !/^\+?[\d\s().-]+$/.test(trimmedPhone) ||
+  phoneDigits.length < 7 ||
+  phoneDigits.length > 15 ||
+  trimmedPhone.length > 25
+) {
+  setErrorMessage('Please enter a valid phone number.');
+  document.getElementById('contact-phone')?.focus();
+  return;
+}
     if (trimmedMessage.length < 15) {
       setErrorMessage('Please share a brief overview of your project (15+ characters).');
       document.getElementById('contact-message')?.focus();
@@ -187,6 +201,7 @@ export function ContactSection({
         body: JSON.stringify({
           name: trimmedName,
           email: trimmedEmail,
+          phone: trimmedPhone,
           service,
           budget: trimmedBudget,
           message: trimmedMessage,
@@ -208,6 +223,7 @@ export function ContactSection({
       });
       setName('');
       setEmail('');
+      setPhone('');
       setBudget('');
       setMessage('');
     } catch {
@@ -216,7 +232,7 @@ export function ContactSection({
     } finally {
       setSubmitting(false);
     }
-  }, [budget, email, message, name, service]);
+  }, [budget, email, message, name, phone,service]);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -593,6 +609,28 @@ export function ContactSection({
                       className="mt-1.5 w-full rounded-none border-0 border-b-2 border-[var(--black)]/35 bg-transparent px-0 py-3 text-base font-medium text-[var(--black)] placeholder:text-[var(--black)]/40 transition-colors focus:border-[var(--cobalt)] focus:outline-none"
                     />
                   </div>
+
+<div className="sm:col-span-2">
+  <label
+    htmlFor="contact-phone"
+    className="block text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--cobalt)]"
+  >
+    Phone number
+  </label>
+  <input
+    id="contact-phone"
+    name="phone"
+    type="tel"
+    autoComplete="tel"
+    required
+    maxLength={25}
+    value={phone}
+    onChange={(e) => setPhone(e.target.value)}
+    placeholder="Your phone number (with country code)"
+    className="mt-1.5 w-full rounded-none border-0 border-b-2 border-[var(--black)]/35 bg-transparent px-0 py-3 text-base font-medium text-[var(--black)] placeholder:text-[var(--black)]/40 transition-colors focus:border-[var(--cobalt)] focus:outline-none"
+  />
+</div>
+
                 </div>
 
                 <div data-contact-field className="grid grid-cols-1 gap-7 sm:grid-cols-2">

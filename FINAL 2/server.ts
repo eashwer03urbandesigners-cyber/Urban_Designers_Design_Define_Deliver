@@ -1,10 +1,11 @@
+
 import 'dotenv/config';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import nodemailer from 'nodemailer';
+import { Resend } from 'resend';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -29,6 +30,7 @@ interface StoredInquiry {
   id: string;
   name: string;
   email: string;
+  phone: string;
   service: string;
   budget: string;
   message: string;
@@ -51,6 +53,14 @@ async function startServer() {
   const port = Number(process.env.PORT) || 3000;
   const isProd = process.env.NODE_ENV === 'production';
 
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const fromEmail = process.env.RESEND_FROM_EMAIL?.trim();
+  const recipient =
+    process.env.CONTACT_RECIPIENT_EMAIL?.trim() ||
+    'urbandesignerscontact@gmail.com';
+
+  const resend = apiKey ? new Resend(apiKey) : null;
+
   app.disable('x-powered-by');
   app.use(express.json({ limit: '16kb' }));
 
@@ -64,6 +74,7 @@ async function startServer() {
 
   app.post('/api/contact', async (req, res) => {
     const body = req.body;
+
     if (!body || typeof body !== 'object') {
       res.status(400).json({ ok: false, error: 'Invalid request payload.' });
       return;
@@ -71,6 +82,7 @@ async function startServer() {
 
     const rawName = typeof body.name === 'string' ? body.name.trim() : '';
     const rawEmail = typeof body.email === 'string' ? body.email.trim() : '';
+    const rawPhone = typeof body.phone === 'string' ? body.phone.trim() : '';
     const rawService = typeof body.service === 'string' ? body.service.trim() : '';
     const rawBudgetInput = typeof body.budget === 'string' ? body.budget.trim() : '';
     const rawMessage = typeof body.message === 'string' ? body.message.trim() : '';
@@ -79,19 +91,38 @@ async function startServer() {
       res.status(400).json({ ok: false, error: 'Please provide your name (2–100 characters).' });
       return;
     }
+
     if (!EMAIL_PATTERN.test(rawEmail) || rawEmail.length > 160) {
       res.status(400).json({ ok: false, error: 'Please provide a valid work email address.' });
       return;
     }
+    const phoneDigits = rawPhone.replace(/\D/g, '');
+
+    if (
+  !/^\+?[\d\s().-]+$/.test(rawPhone) ||
+  phoneDigits.length < 7 ||
+  phoneDigits.length > 15 ||
+  rawPhone.length > 25
+) {
+  res.status(400).json({
+    ok: false,
+    error: 'Please provide a valid phone number.',
+  });
+  return;
+}
+
     if (!ALLOWED_SERVICES.has(rawService)) {
       res.status(400).json({ ok: false, error: 'Please select a valid service discipline.' });
       return;
     }
+
     if (rawBudgetInput.length > 100) {
       res.status(400).json({ ok: false, error: 'Budget input must be 100 characters or fewer.' });
       return;
     }
+
     const rawBudget = rawBudgetInput || 'Not specified';
+
     if (rawMessage.length < 15 || rawMessage.length > 2000) {
       res.status(400).json({
         ok: false,
@@ -107,6 +138,7 @@ async function startServer() {
       id: inquiryId,
       name: rawName,
       email: rawEmail,
+      phone: rawPhone,
       service: rawService,
       budget: rawBudget,
       message: rawMessage,
@@ -114,40 +146,25 @@ async function startServer() {
     };
 
     recentInquiries.unshift(inquiry);
+
     if (recentInquiries.length > 100) {
       recentInquiries.length = 100;
     }
 
-    const smtpHost = process.env.SMTP_HOST?.trim();
-    const smtpUser = process.env.SMTP_USER?.trim();
-    const smtpPass = process.env.SMTP_PASS?.trim();
-    const smtpPort = Number(process.env.SMTP_PORT) || 587;
-    const recipient =
-      process.env.CONTACT_RECIPIENT_EMAIL?.trim() || 'urbandesignerscontact@gmail.com';
-
     let delivery: 'email' | 'recorded' = 'recorded';
 
-    if (smtpHost && smtpUser && smtpPass && recipient) {
+    if (resend && fromEmail && recipient) {
       try {
-        const transporter = nodemailer.createTransport({
-          host: smtpHost,
-          port: smtpPort,
-          secure: smtpPort === 465,
-          auth: {
-            user: smtpUser,
-            pass: smtpPass,
-          },
-        });
-
-        await transporter.sendMail({
-          from: `"URBAN DESIGNERS Studio" <${smtpUser}>`,
-          to: recipient,
+        const { data, error } = await resend.emails.send({
+          from: fromEmail,
+          to: [recipient],
           replyTo: rawEmail,
           subject: `[${inquiryId}] New Project Brief: ${rawService} (${rawBudget})`,
           text: [
             `Inquiry ID: ${inquiryId}`,
             `Name: ${rawName}`,
             `Email: ${rawEmail}`,
+            `Phone: ${rawPhone}`,
             `Service: ${rawService}`,
             `Budget: ${rawBudget}`,
             `Received: ${receivedAt}`,
@@ -156,22 +173,36 @@ async function startServer() {
             rawMessage,
           ].join('\n'),
           html: `
-            <div style="font-family: sans-serif; color: #0F1F45; line-height: 1.6;">
-              <h2 style="margin: 0 0 12px;">New Studio Inquiry (${escapeHtml(inquiryId)})</h2>
+            <div style="font-family: Arial, sans-serif; color: #0F1F45; line-height: 1.6; max-width: 650px; margin: auto;">
+              <h2>URBAN DESIGNERS - New Project Inquiry</h2>
+              <p><strong>Inquiry ID:</strong> ${escapeHtml(inquiryId)}</p>
               <p><strong>Name:</strong> ${escapeHtml(rawName)}</p>
               <p><strong>Email:</strong> ${escapeHtml(rawEmail)}</p>
-              <p><strong>Discipline:</strong> ${escapeHtml(rawService)}</p>
+              <p><strong>Phone:</strong> ${escapeHtml(rawPhone)}</p>
+              <p><strong>Service:</strong> ${escapeHtml(rawService)}</p>
               <p><strong>Budget:</strong> ${escapeHtml(rawBudget)}</p>
-              <hr style="border: none; border-top: 1px solid #E2E8F0; margin: 16px 0;" />
+              <p><strong>Received:</strong> ${escapeHtml(receivedAt)}</p>
+              <hr />
+              <h3>Project Brief</h3>
               <p style="white-space: pre-wrap;">${escapeHtml(rawMessage)}</p>
             </div>
           `,
         });
 
+        if (error) {
+          throw new Error(error.message);
+        }
+
         delivery = 'email';
+        console.log('Resend email sent successfully:', data?.id);
       } catch (err) {
-        console.error('SMTP delivery fallback triggered:', err instanceof Error ? err.message : 'Unknown error');
+        console.error(
+          'Resend email delivery failed:',
+          err instanceof Error ? err.message : 'Unknown error'
+        );
       }
+    } else {
+      console.warn('Resend configuration is incomplete. Email not sent.');
     }
 
     res.status(200).json({
@@ -189,20 +220,25 @@ async function startServer() {
 
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
+
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
     });
+
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
+
     if (fs.existsSync(distPath)) {
       app.use(express.static(distPath));
+
       app.get('*', (req, res, next) => {
         if (req.path.startsWith('/api/')) {
           next();
           return;
         }
+
         res.sendFile(path.join(distPath, 'index.html'));
       });
     }
