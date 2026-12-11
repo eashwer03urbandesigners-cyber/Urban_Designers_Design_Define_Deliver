@@ -1,0 +1,8 @@
+{
+  "name": "URBAN DESIGNERS — UI/UX Design, Web Development & Mobile Apps",
+  "description": "URBAN DESIGNERS is a minimalist digital product studio specializing in UI/UX design, web development, mobile apps, and interface design.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
